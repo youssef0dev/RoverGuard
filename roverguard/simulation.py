@@ -4,6 +4,7 @@ import random
 import time
 from dataclasses import replace
 from pathlib import Path
+from typing import Callable
 
 from .astar import AStarPlanner, PathNotFoundError, PlannedPath
 from .camera import capture_robot_camera
@@ -16,6 +17,7 @@ from .mission import PatrolMission
 from .odometry import DifferentialDriveOdometry
 from .path_follower import PathFollower
 from .safety import SafetyState, SafetySupervisor
+from .scenarios import SCENARIO_NAMES, create_scenario_props
 from .sensors import LowPassFilter, RangeReading, noisy_clamped_distance, rotate_xy
 from .telemetry import TelemetryLogger
 from .world_map import MapRoom, WorldMap, load_world_map
@@ -43,7 +45,7 @@ def build_grid(config: AppConfig, world_map: WorldMap | None = None) -> Occupanc
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="RoverGuard v0.5 camera-action patrol")
+    parser = argparse.ArgumentParser(description="RoverGuard v0.7 visual inspection")
     parser.add_argument(
         "--headless",
         action="store_true",
@@ -56,6 +58,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--max-seconds", type=float, default=None)
+    parser.add_argument(
+        "--scenario",
+        choices=SCENARIO_NAMES,
+        default="normal",
+        help="Deterministic visual scenario injected into the simulator.",
+    )
     parser.add_argument(
         "--map",
         default=str(DEFAULT_WORLD_MAP),
@@ -238,6 +246,7 @@ def run(
     mission_label: str | None = None,
     world_map: WorldMap | None = None,
     photo_waypoints: tuple[str, ...] = (),
+    photo_callback: Callable[[str, Path], None] | None = None,
 ) -> int:
     try:
         import pybullet as p
@@ -276,6 +285,7 @@ def run(
             + ", ".join(sorted(unknown_photo_points))
         )
     photo_targets = set(photo_waypoints)
+    scenario_name = getattr(args, "scenario", "normal")
     if args.max_seconds is not None:
         max_seconds = args.max_seconds
     else:
@@ -295,6 +305,7 @@ def run(
         p.loadURDF("plane.urdf")
 
         obstacle_ids = create_obstacles(p, active_map)
+        create_scenario_props(p, scenario_name)
         robot_id = p.loadURDF(
             str(PROJECT_ROOT / "robot" / "roverguard.urdf"),
             basePosition=[
@@ -407,8 +418,9 @@ def run(
         plan_for_current(current_pose)
 
         route_text = " -> ".join(name for name, _ in active_waypoints)
-        print("\nROVERGUARD v0.6 - SEMANTIC HOME NAVIGATION")
+        print("\nROVERGUARD v0.7 - VISUAL INSPECTION AGENT")
         print("Map:", active_map.name)
+        print("Scenario:", scenario_name)
         if mission_label:
             print("Mission:", mission_label)
         print("Route:", route_text)
@@ -420,6 +432,7 @@ def run(
         )
         inspection_remaining = 0
         mission_success = False
+        inspection_failed = False
 
         for step in range(max_steps):
             if not p.isConnected():
@@ -524,9 +537,27 @@ def run(
                         )
                         print("PHOTO SAVED:", capture_path)
                         event = f"PHOTO_CAPTURED_{reached.name}"
+                        if photo_callback is not None:
+                            try:
+                                photo_callback(reached.name, capture_path)
+                                event += "|VISION_APPROVED"
+                            except Exception as error:
+                                inspection_failed = True
+                                event += "|VISION_FAILED"
+                                print(
+                                    "VISUAL INSPECTION FAILED:",
+                                    type(error).__name__,
+                                    error,
+                                )
                     if mission.complete:
                         mission_success = True
-                        print("MISSION SUCCESS:", route_text)
+                        if inspection_failed:
+                            print(
+                                "NAVIGATION COMPLETE, VISUAL INSPECTION FAILED:",
+                                route_text,
+                            )
+                        else:
+                            print("MISSION SUCCESS:", route_text)
                         event = "|".join(
                             item for item in (event, "MISSION_SUCCESS") if item
                         )
@@ -616,7 +647,7 @@ def run(
                 )
 
             if mission_success:
-                return 0
+                return 4 if inspection_failed else 0
 
         print("\nMISSION FAILED: timeout.")
         return 1

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.7.0 - Safe visual inspection agent
+
+- Added local Ollama vision analysis for labelled 360-degree room captures.
+- Added a strict visual-finding JSON Schema and deterministic policy validator.
+- Added bounded anomaly types, severity levels, evidence views, and recommended
+  operator actions; the visual model never controls motors.
+- Added SHA-256-traceable JSON inspection audits with model and image identity.
+- Added a standalone visual-inspection command for previously captured images.
+- Added reproducible `normal` and visual-only `person-down` simulator scenarios.
+- Visual-model failures no longer strand the robot: navigation continues to BASE
+  and returns a distinct failure code.
+- Expanded the pure software suite from 37 to 49 tests.
+
 ## v0.6.0 - Semantic home navigation
 
 - Added a schema-v2 semantic map format with named rooms and inspection poses.

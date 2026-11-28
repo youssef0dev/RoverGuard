@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roverguard"
-version = "0.6.0"
-description = "Semantic indoor navigation for an autonomous inspection robot"
+version = "0.7.0"
+description = "Safe local-vision inspection for an autonomous indoor robot"
 requires-python = ">=3.11"
 dependencies = ["pybullet==3.2.7", "Pillow==13.0.0"]
 

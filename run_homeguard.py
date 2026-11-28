@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from roverguard.simulation import HOME_WORLD_MAP, run as run_simulation
+from roverguard.scenarios import SCENARIO_NAMES
 from roverguard.world_map import WorldMapError, load_world_map
 
 
@@ -27,7 +28,7 @@ def build_room_route(world_map, requested_rooms, *, return_to_base: bool = True)
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="RoverGuard v0.6 semantic home navigation"
+        description="RoverGuard v0.7 semantic home navigation"
     )
     parser.add_argument(
         "--room",
@@ -39,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--photo",
         action="store_true",
-        help="Capture one front-camera image after reaching every requested room.",
+        help="Capture four directional images and one 360 overview in each room.",
     )
     parser.add_argument(
         "--no-return",
@@ -50,6 +51,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-realtime", action="store_true")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--max-seconds", type=float, default=None)
+    parser.add_argument(
+        "--scenario",
+        choices=SCENARIO_NAMES,
+        default="normal",
+    )
     parser.add_argument(
         "--map",
         default=str(HOME_WORLD_MAP),
@@ -67,7 +73,7 @@ def main() -> None:
     requested_rooms = args.room
     if not requested_rooms:
         available = ", ".join(room.name for room in world_map.rooms)
-        print("\nROVERGUARD v0.6 HOME CONSOLE")
+        print("\nROVERGUARD v0.7 HOME CONSOLE")
         print("Map:", world_map.name)
         print("Rooms:", available)
         print("Aliases are accepted: cuisine, chambre, salon, couloir...")
@@ -95,6 +101,7 @@ def main() -> None:
         seed=args.seed,
         max_seconds=args.max_seconds,
         map=args.map,
+        scenario=args.scenario,
     )
     result = run_simulation(
         simulation_args,
